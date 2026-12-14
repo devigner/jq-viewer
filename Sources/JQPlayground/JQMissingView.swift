@@ -64,7 +64,9 @@ struct JQMissingView: View {
 
             Button(action: onCheckAgain) {
                 if isChecking {
-                    ProgressView().controlSize(.small)
+                    ProgressView()
+                        .controlSize(.small)
+                        .frame(width: 16, height: 16)
                 } else {
                     Text("Check Again")
                 }

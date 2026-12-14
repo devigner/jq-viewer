@@ -1,14 +1,22 @@
 import SwiftUI
 import AppKit
 
-/// Monospaced NSTextView wrapper with smart quotes/dashes disabled (they break jq and JSON)
-/// and an optional callback reporting the height the content needs.
+/// Monospaced NSTextView wrapper with smart quotes/dashes disabled (they break jq and JSON),
+/// optional JSON syntax highlighting, and an optional callback reporting the content height.
 struct CodeTextView: NSViewRepresentable {
+    enum Syntax: Equatable {
+        case plain
+        case json
+    }
+
     @Binding var text: String
     var isEditable = true
     var textColor: NSColor = .textColor
+    var syntax: Syntax = .plain
     var fontSize: CGFloat = 13
     var onHeightChange: ((CGFloat) -> Void)? = nil
+
+    private var font: NSFont { .monospacedSystemFont(ofSize: fontSize, weight: .regular) }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -32,11 +40,10 @@ struct CodeTextView: NSViewRepresentable {
         tv.smartInsertDeleteEnabled = false
         tv.drawsBackground = false
         tv.textContainerInset = NSSize(width: 4, height: 6)
-        tv.font = .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        tv.font = font
         tv.string = text
         tv.isEditable = isEditable
         tv.isSelectable = true
-        tv.textColor = textColor
 
         tv.postsFrameChangedNotifications = true
         NotificationCenter.default.addObserver(
@@ -46,22 +53,35 @@ struct CodeTextView: NSViewRepresentable {
             object: tv
         )
         context.coordinator.textView = tv
+        context.coordinator.applyStyle()
         context.coordinator.reportHeight()
         return scrollView
     }
 
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        context.coordinator.parent = self
-        guard let tv = context.coordinator.textView else { return }
+        let coordinator = context.coordinator
+        let previous = coordinator.parent
+        coordinator.parent = self
+        guard let tv = coordinator.textView else { return }
+
+        var needsStyle = previous.textColor != textColor
+            || previous.syntax != syntax
+            || previous.fontSize != fontSize
+
         if tv.string != text {
             let selection = tv.selectedRanges
             tv.string = text
-            if isEditable { tv.selectedRanges = selection.filter { $0.rangeValue.upperBound <= (text as NSString).length } }
+            if isEditable {
+                let length = (text as NSString).length
+                let valid = selection.filter { $0.rangeValue.upperBound <= length }
+                if !valid.isEmpty { tv.selectedRanges = valid }
+            }
+            needsStyle = true
         }
         tv.isEditable = isEditable
-        tv.font = .monospacedSystemFont(ofSize: fontSize, weight: .regular)
-        tv.textColor = textColor
-        context.coordinator.reportHeight()
+
+        if needsStyle { coordinator.applyStyle() }
+        coordinator.reportHeight()
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
@@ -76,10 +96,28 @@ struct CodeTextView: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let tv = textView else { return }
             parent.text = tv.string
+            applyStyle()
             reportHeight()
         }
 
         @objc func frameChanged(_ note: Notification) { reportHeight() }
+
+        /// Applies colours and font: JSON highlighting or a single base colour.
+        func applyStyle() {
+            guard let tv = textView, let storage = tv.textStorage else { return }
+            let font = parent.font
+            switch parent.syntax {
+            case .json:
+                JSONHighlighter.highlight(storage, baseColor: parent.textColor, font: font)
+            case .plain:
+                let full = NSRange(location: 0, length: storage.length)
+                storage.beginEditing()
+                storage.setAttributes([.foregroundColor: parent.textColor, .font: font], range: full)
+                storage.endEditing()
+            }
+            // New typing starts in the base colour; the next highlight pass recolours it.
+            tv.typingAttributes = [.foregroundColor: parent.textColor, .font: font]
+        }
 
         func reportHeight() {
             guard let callback = parent.onHeightChange,

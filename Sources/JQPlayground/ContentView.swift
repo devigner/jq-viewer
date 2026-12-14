@@ -39,7 +39,7 @@ struct ContentView: View {
                         .controlSize(.small)
                         .help("Pretty-print the JSON input")
                 }
-                CodeTextView(text: $model.json)
+                CodeTextView(text: $model.json, syntax: .json)
                     .editorChrome()
             }
             .padding(12)
@@ -51,7 +51,9 @@ struct ContentView: View {
                     SectionLabel(model.isError ? "Error" : "Result")
                         .foregroundStyle(model.isError ? Color.red : Color.secondary)
                     if model.isRunning {
-                        ProgressView().controlSize(.small).scaleEffect(0.7)
+                        ProgressView()
+                            .controlSize(.mini)
+                            .frame(width: 12, height: 12)
                     }
                     Spacer()
                     Button {
@@ -66,7 +68,8 @@ struct ContentView: View {
                 CodeTextView(
                     text: .constant(model.output),
                     isEditable: false,
-                    textColor: model.isError ? .systemRed : .textColor
+                    textColor: model.isError ? .systemRed : .textColor,
+                    syntax: model.isError ? .plain : .json
                 )
                 .editorChrome(tint: model.isError ? .red : nil)
             }
