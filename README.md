@@ -24,3 +24,15 @@ open "build/JQ Playground.app"
 
 Or for quick development: `open Package.swift` in Xcode, or `swift run`. If `swift run` fails on
 `SwiftUIMacros`, select Xcode first: `sudo xcode-select -s /Applications/Xcode.app`.
+
+## Release
+
+Push a version tag (`v1.2` or `v1.2.3`) to build a universal app (Apple silicon and Intel) and publish it as a GitHub release:
+
+```bash
+git tag v1.2.3
+git push origin v1.2.3
+```
+
+The app is not notarized, so macOS blocks a downloaded copy on first launch. Allow it under
+System Settings → Privacy & Security, or run `xattr -dr com.apple.quarantine "/Applications/JQ Playground.app"`.
