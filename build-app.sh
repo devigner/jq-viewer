@@ -7,6 +7,23 @@ APP_NAME="JQ Playground"
 EXEC="JQPlayground"
 APP="build/$APP_NAME.app"
 
+# Recent macOS SDKs implement SwiftUI's @State as a macro whose compiler plugin ships only
+# with Xcode. Use Xcode when the Command Line Tools are selected; an explicit DEVELOPER_DIR wins.
+use_xcode_if_available() {
+  [[ -z "${DEVELOPER_DIR:-}" ]] || return 0
+  [[ "$(xcode-select -p 2>/dev/null)" == *CommandLineTools* ]] || return 0
+
+  local xcode="/Applications/Xcode.app"
+  [[ -d "$xcode" ]] || xcode="$(mdfind "kMDItemCFBundleIdentifier == 'com.apple.dt.Xcode'" | head -n 1)"
+  if [[ ! -d "$xcode/Contents/Developer" ]]; then
+    echo "Warning: Xcode not found. If the build fails on 'SwiftUIMacros', install Xcode." >&2
+    return 0
+  fi
+  export DEVELOPER_DIR="$xcode/Contents/Developer"
+  echo "Using: $xcode"
+}
+use_xcode_if_available
+
 swift build -c release
 BIN="$(swift build -c release --show-bin-path)/$EXEC"
 

@@ -1,8 +1,23 @@
 import SwiftUI
 import AppKit
 
+/// The main window: a tab bar with the selected tab's playground below it.
 struct ContentView: View {
-    @StateObject private var model = PlaygroundModel()
+    @ObservedObject var tabs: TabStore
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TabBarView(store: tabs)
+            Divider()
+            // No .id() here: the split position should survive switching tabs.
+            PlaygroundView(model: tabs.selected, onCheckForJQ: tabs.checkForJQ)
+        }
+    }
+}
+
+private struct PlaygroundView: View {
+    @ObservedObject var model: PlaygroundModel
+    let onCheckForJQ: () -> Void
     @StateObject private var savedStore = SavedQueryStore()
     @State private var queryHeight: CGFloat = 28
     @State private var showSaveSheet = false
@@ -17,7 +32,8 @@ struct ContentView: View {
             // MARK: Form
             VStack(alignment: .leading, spacing: 8) {
                 SectionLabel("jq query")
-                CodeTextView(text: $model.query, onHeightChange: { queryHeight = $0 })
+                CodeTextView(text: $model.query, focusesOnAppear: true, onHeightChange: { queryHeight = $0 })
+                    .id(model.id)   // fresh editor per tab: no shared undo, selection or scroll
                     .frame(height: min(max(queryHeight, minQueryHeight), maxQueryHeight))
                     .editorChrome()
                     .animation(.easeOut(duration: 0.12), value: queryHeight)
@@ -40,6 +56,7 @@ struct ContentView: View {
                         .help("Pretty-print the JSON input")
                 }
                 CodeTextView(text: $model.json, syntax: .json)
+                    .id(model.id)
                     .editorChrome()
             }
             .padding(12)
@@ -71,6 +88,7 @@ struct ContentView: View {
                     textColor: model.isError ? .systemRed : .textColor,
                     syntax: model.isError ? .plain : .json
                 )
+                .id(model.id)
                 .editorChrome(tint: model.isError ? .red : nil)
             }
             .padding(12)
@@ -80,7 +98,7 @@ struct ContentView: View {
         .overlay {
             if model.jqStatus == .missing || (model.jqStatus == .checking && showingMissing) {
                 JQMissingView(isChecking: model.jqStatus == .checking) {
-                    model.checkForJQ()
+                    onCheckForJQ()
                 }
                 .onAppear { showingMissing = true }
             }

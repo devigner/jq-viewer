@@ -5,11 +5,12 @@ A small native macOS app (SwiftUI) for trying out jq queries.
 - **Left:** an auto-growing jq query field (grows up to ~10 lines, then scrolls) and a JSON input field.
 - **Right:** a live viewer showing the result, or the jq error in red.
 - Re-runs automatically as you type (250 ms debounce). Options: `-r`, `-c`, `-s`, `-S`.
-- Remembers your last query and JSON between launches.
+- **Tabs:** each tab has its own query, JSON and options. ⌘T opens one, ⌘W closes it, ⌃⇥ / ⌃⇧⇥ switch.
+- Remembers your open tabs between launches.
 
 ## Requirements
 
-- macOS 13 or later, with Xcode or the Command Line Tools (`xcode-select --install`)
+- macOS 13 or later, with Xcode. The Command Line Tools alone are not enough with recent macOS SDKs: they lack the SwiftUI macro plugin.
 - `jq` — included in macOS 15+ at `/usr/bin/jq`, or `brew install jq`
 
 ## Build
@@ -19,4 +20,7 @@ A small native macOS app (SwiftUI) for trying out jq queries.
 open "build/JQ Playground.app"
 ```
 
-Or for quick development: `swift run`, or `open Package.swift` in Xcode.
+`build-app.sh` finds Xcode by itself, even when the Command Line Tools are selected.
+
+Or for quick development: `open Package.swift` in Xcode, or `swift run`. If `swift run` fails on
+`SwiftUIMacros`, select Xcode first: `sudo xcode-select -s /Applications/Xcode.app`.

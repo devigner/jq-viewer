@@ -14,6 +14,7 @@ struct CodeTextView: NSViewRepresentable {
     var textColor: NSColor = .textColor
     var syntax: Syntax = .plain
     var fontSize: CGFloat = 13
+    var focusesOnAppear = false
     var onHeightChange: ((CGFloat) -> Void)? = nil
 
     private var font: NSFont { .monospacedSystemFont(ofSize: fontSize, weight: .regular) }
@@ -55,6 +56,10 @@ struct CodeTextView: NSViewRepresentable {
         context.coordinator.textView = tv
         context.coordinator.applyStyle()
         context.coordinator.reportHeight()
+        if true == focusesOnAppear {
+            // The view is only in a window after this pass.
+            DispatchQueue.main.async { [weak tv] in tv?.window?.makeFirstResponder(tv) }
+        }
         return scrollView
     }
 
@@ -88,10 +93,15 @@ struct CodeTextView: NSViewRepresentable {
         var parent: CodeTextView
         weak var textView: NSTextView?
         private var lastHeight: CGFloat = -1
+        private let undoManager = UndoManager()
 
         init(_ parent: CodeTextView) { self.parent = parent }
 
         deinit { NotificationCenter.default.removeObserver(self) }
+
+        /// By default text views share the window's undo manager, which outlives an editor
+        /// that is replaced when switching tabs.
+        func undoManager(for view: NSTextView) -> UndoManager? { undoManager }
 
         func textDidChange(_ notification: Notification) {
             guard let tv = textView else { return }
